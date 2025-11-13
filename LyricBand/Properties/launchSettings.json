@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "LyricBand (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "LyricBand (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
