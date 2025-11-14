@@ -25,6 +25,8 @@
                 BorderThickness="0">
         <local:AnimatedTextBlock x:Name="LyricTextBlock"
                                  TextWrapping="Wrap"
+                                 EnableScrolling ="True"
+                                 ScrollDuration="10"
                                  Text="No Connected Media Service"
                                  HorizontalAlignment="Left"
                                  VerticalAlignment="Center"/>

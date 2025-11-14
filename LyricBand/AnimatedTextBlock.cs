@@ -4,26 +4,37 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 
-namespace LyricBand // 确保命名空间与你的项目一致
+namespace LyricBand
 {
     public sealed class AnimatedTextBlock : Control
     {
         private TextBlock? _oldTextBlock;
         private TextBlock? _newTextBlock;
+        private TranslateTransform? _oldTextTransform;
+        private TranslateTransform? _newTextTransform;
         private Storyboard? _fadeOutUpStoryboard;
         private Storyboard? _fadeInDownStoryboard;
+        private Storyboard? _oldScrollStoryboard;
+        private Storyboard? _newScrollStoryboard;
+        private Grid? _rootGrid;
 
         public AnimatedTextBlock()
         {
             this.DefaultStyleKey = typeof(AnimatedTextBlock);
+            this.SizeChanged += OnSizeChanged;
+        }
+
+        private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateScrollAnimation();
         }
 
         public static readonly DependencyProperty TextWrappingProperty =
-                  DependencyProperty.Register(
-                      nameof(TextWrapping),
-                      typeof(TextWrapping),
-                      typeof(AnimatedTextBlock),
-                      new PropertyMetadata(TextWrapping.NoWrap)); // <-- 只需一个默认值
+            DependencyProperty.Register(
+                nameof(TextWrapping),
+                typeof(TextWrapping),
+                typeof(AnimatedTextBlock),
+                new PropertyMetadata(TextWrapping.NoWrap));
 
         public TextWrapping TextWrapping
         {
@@ -31,54 +42,180 @@ namespace LyricBand // 确保命名空间与你的项目一致
             set => SetValue(TextWrappingProperty, value);
         }
 
+        // 新增：是否启用滚动
+        public static readonly DependencyProperty EnableScrollingProperty =
+            DependencyProperty.Register(
+                nameof(EnableScrolling),
+                typeof(bool),
+                typeof(AnimatedTextBlock),
+                new PropertyMetadata(true, OnEnableScrollingChanged));
 
-        // 重写 OnApplyTemplate，在模板应用后获取控件引用
+        public bool EnableScrolling
+        {
+            get => (bool)GetValue(EnableScrollingProperty);
+            set => SetValue(EnableScrollingProperty, value);
+        }
+
+        // 新增：滚动速度
+        public static readonly DependencyProperty ScrollDurationProperty =
+            DependencyProperty.Register(
+                nameof(ScrollDuration),
+                typeof(TimeSpan),
+                typeof(AnimatedTextBlock),
+                new PropertyMetadata(TimeSpan.FromSeconds(10)));
+
+        public TimeSpan ScrollDuration
+        {
+            get => (TimeSpan)GetValue(ScrollDurationProperty);
+            set => SetValue(ScrollDurationProperty, value);
+        }
+
+        private static void OnEnableScrollingChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            if (d is AnimatedTextBlock control)
+            {
+                control.UpdateScrollAnimation();
+            }
+        }
+
         protected override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
 
-            // 从模板中获取我们命名的控件
             _oldTextBlock = GetTemplateChild("OldTextBlock") as TextBlock;
             _newTextBlock = GetTemplateChild("NewTextBlock") as TextBlock;
+            _oldTextTransform = GetTemplateChild("OldTextTransform") as TranslateTransform;
+            _newTextTransform = GetTemplateChild("NewTextTransform") as TranslateTransform;
+            _rootGrid = GetTemplateChild("RootGrid") as Grid;
 
-            // 从模板根 Grid 的 Resources 中获取 Storyboard（在 Generic.xaml 中使用 x:Key 定义）
-            var rootGrid = GetTemplateChild("RootGrid") as Grid;
-            if (rootGrid is not null)
+            if (_rootGrid is not null)
             {
-                // Try to retrieve storyboards from resources by key
-                if (rootGrid.Resources.ContainsKey("FadeOutUpStoryboard"))
+                if (_rootGrid.Resources.ContainsKey("FadeOutUpStoryboard"))
                 {
-                    _fadeOutUpStoryboard = rootGrid.Resources["FadeOutUpStoryboard"] as Storyboard;
+                    _fadeOutUpStoryboard = _rootGrid.Resources["FadeOutUpStoryboard"] as Storyboard;
                 }
-                if (rootGrid.Resources.ContainsKey("FadeInDownStoryboard"))
+                if (_rootGrid.Resources.ContainsKey("FadeInDownStoryboard"))
                 {
-                    _fadeInDownStoryboard = rootGrid.Resources["FadeInDownStoryboard"] as Storyboard;
+                    _fadeInDownStoryboard = _rootGrid.Resources["FadeInDownStoryboard"] as Storyboard;
+                }
+                if (_rootGrid.Resources.ContainsKey("OldTextScrollStoryboard"))
+                {
+                    _oldScrollStoryboard = _rootGrid.Resources["OldTextScrollStoryboard"] as Storyboard;
+                }
+                if (_rootGrid.Resources.ContainsKey("NewTextScrollStoryboard"))
+                {
+                    _newScrollStoryboard = _rootGrid.Resources["NewTextScrollStoryboard"] as Storyboard;
                 }
             }
 
-            // 初始化时，确保两个 TextBlock 都显示初始文本
             if (_oldTextBlock is not null && _newTextBlock is not null)
             {
                 _oldTextBlock.Text = Text;
                 _newTextBlock.Text = Text;
+                _oldTextBlock.SizeChanged += OnTextBlockSizeChanged;
+                _newTextBlock.SizeChanged += OnTextBlockSizeChanged;
+            }
+
+            UpdateScrollAnimation();
+        }
+
+        private void OnTextBlockSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateScrollAnimation();
+        }
+
+        private void UpdateScrollAnimation()
+        {
+            if (_oldScrollStoryboard == null || _newScrollStoryboard == null ||
+                _oldTextBlock == null || _newTextBlock == null)
+                return;
+
+            // 停止当前的滚动动画
+            _oldScrollStoryboard.Stop();
+            _newScrollStoryboard.Stop();
+
+            if (!EnableScrolling || ActualWidth == 0)
+                return;
+
+            // 检查文本是否超出控件宽度
+            var textWidth = GetTextWidth(Text);
+            if (textWidth > ActualWidth)
+            {
+                // 设置滚动动画参数
+                var scrollDistance = textWidth - ActualWidth + 20;
+
+                // 更新两个滚动动画的参数
+                UpdateScrollStoryboard(_oldScrollStoryboard, scrollDistance);
+                UpdateScrollStoryboard(_newScrollStoryboard, scrollDistance);
+
+                // 启动动画
+                _oldScrollStoryboard.Begin();
+                _newScrollStoryboard.Begin();
+            }
+            else
+            {
+                // 文本没有超出，重置位置
+                ResetTextPosition();
             }
         }
 
-        // 依赖属性：Text
-        // 这是我们可以绑定和设置动画的属性
+        private void UpdateScrollStoryboard(Storyboard storyboard, double scrollDistance)
+        {
+            if (storyboard?.Children.Count > 0)
+            {
+                var animation = storyboard.Children[0] as DoubleAnimation;
+                if (animation != null)
+                {
+                    animation.To = -scrollDistance;
+                    animation.Duration = new Duration(ScrollDuration);
+                }
+            }
+        }
+
+        private double GetTextWidth(string text)
+        {
+            if (string.IsNullOrEmpty(text) || _oldTextBlock == null)
+                return 0;
+
+            // 使用 TextBlock 的测量方法来获取文本宽度
+            var textBlock = new TextBlock
+            {
+                Text = text,
+                FontSize = _oldTextBlock.FontSize,
+                FontFamily = _oldTextBlock.FontFamily,
+                FontWeight = _oldTextBlock.FontWeight,
+                FontStyle = _oldTextBlock.FontStyle
+            };
+
+            textBlock.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            return textBlock.DesiredSize.Width;
+        }
+
+        private void ResetTextPosition()
+        {
+            if (_oldTextTransform != null)
+            {
+                _oldTextTransform.X = 0;
+            }
+            if (_newTextTransform != null)
+            {
+                _newTextTransform.X = 0;
+            }
+        }
+
         public static readonly DependencyProperty TextProperty =
             DependencyProperty.Register(
                 nameof(Text),
                 typeof(string),
                 typeof(AnimatedTextBlock),
                 new PropertyMetadata(null, OnTextChanged));
+
         public string Text
         {
             get => (string)GetValue(TextProperty);
             set => SetValue(TextProperty, value);
         }
 
-        // 当 Text 属性改变时调用此方法
         private static void OnTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             if (d is AnimatedTextBlock control)
@@ -89,38 +226,31 @@ namespace LyricBand // 确保命名空间与你的项目一致
 
         private void StartAnimation(string newText)
         {
-            // 如果控件还未加载完成，则不执行动画
             if (_oldTextBlock == null || _newTextBlock == null || _fadeOutUpStoryboard == null || _fadeInDownStoryboard == null)
             {
                 return;
             }
 
-            // 如果新旧文本相同，则无需动画
             if (_oldTextBlock.Text == newText)
             {
                 return;
             }
 
-            // 1. 设置新文本块的内容
+            // 停止当前的滚动动画
+            _oldScrollStoryboard?.Stop();
+            _newScrollStoryboard?.Stop();
+
             _newTextBlock.Text = newText;
 
-            // 2. 重置新文本块的状态（透明，在下方）
             _newTextBlock.Opacity = 0;
-            // 确保 _newTextBlock.RenderTransform 是 TranslateTransform 类型，否则新建一个
-            if (!(_newTextBlock.RenderTransform is TranslateTransform translateTransform))
+            if (_newTextTransform != null)
             {
-                translateTransform = new TranslateTransform();
-                _newTextBlock.RenderTransform = translateTransform;
+                _newTextTransform.Y = 20;
             }
-            translateTransform.Y = 20;
 
-            // 3. 开始淡入动画
             _fadeInDownStoryboard.Begin();
-
-            // 4. 开始淡出动画
             _fadeOutUpStoryboard.Begin();
 
-            // 5. 动画完成后，交换角色。使用一次性订阅以避免重复订阅造成的泄漏
             EventHandler<object>? completedHandler = null;
             completedHandler = (s, e) =>
             {
@@ -128,6 +258,8 @@ namespace LyricBand // 确保命名空间与你的项目一致
                 {
                     _fadeOutUpStoryboard.Completed -= completedHandler;
                 }
+                // 动画完成后更新滚动
+                UpdateScrollAnimation();
             };
 
             if (_fadeOutUpStoryboard is not null && completedHandler is not null)

@@ -7,12 +7,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="local:AnimatedTextBlock">
-                    <!-- 
-                        使用 Grid 作为容器，可以轻松让两个 TextBlock 重叠。
-                        我们将在这里定义动画故事板。
-                    -->
                     <Grid x:Name="RootGrid">
-
                         <!-- 定义动画资源 -->
                         <Grid.Resources>
                             <!-- 旧文本向上淡出的动画 -->
@@ -20,8 +15,8 @@
                                 <DoubleAnimation Storyboard.TargetName="OldTextBlock"
                                                  Storyboard.TargetProperty="Opacity"
                                                  To="0" Duration="0:0:0.4"/>
-                                <DoubleAnimation Storyboard.TargetName="OldTextBlock"
-                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                <DoubleAnimation Storyboard.TargetName="OldTextTransform"
+                                                 Storyboard.TargetProperty="Y"
                                                  To="-20" Duration="0:0:0.4">
                                     <DoubleAnimation.EasingFunction>
                                         <CubicEase EasingMode="EaseOut"/>
@@ -34,41 +29,57 @@
                                 <DoubleAnimation Storyboard.TargetName="NewTextBlock"
                                                  Storyboard.TargetProperty="Opacity"
                                                  To="1" Duration="0:0:0.4"/>
-                                <DoubleAnimation Storyboard.TargetName="NewTextBlock"
-                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                <DoubleAnimation Storyboard.TargetName="NewTextTransform"
+                                                 Storyboard.TargetProperty="Y"
                                                  To="0" Duration="0:0:0.4">
                                     <DoubleAnimation.EasingFunction>
                                         <CubicEase EasingMode="EaseOut"/>
                                     </DoubleAnimation.EasingFunction>
                                 </DoubleAnimation>
                             </Storyboard>
+
+                            <!-- 分别为两个 TextBlock 定义滚动动画 -->
+                            <Storyboard x:Key="OldTextScrollStoryboard" RepeatBehavior="Forever" AutoReverse="True">
+                                <DoubleAnimation 
+                                    Storyboard.TargetName="OldTextTransform"
+                                    Storyboard.TargetProperty="X"
+                                    Duration="0:0:10"
+                                    From="0"
+                                    To="-100"/>
+                            </Storyboard>
+
+                            <Storyboard x:Key="NewTextScrollStoryboard" RepeatBehavior="Forever" AutoReverse="True">
+                                <DoubleAnimation 
+                                    Storyboard.TargetName="NewTextTransform"
+                                    Storyboard.TargetProperty="X"
+                                    Duration="0:0:10"
+                                    From="0"
+                                    To="-100"/>
+                            </Storyboard>
                         </Grid.Resources>
 
-                        <!-- 
-                            两个 TextBlock，一个显示当前文本，一个准备显示新文本。
-                            它们通过 RenderTransform 进行位移动画。
-                        -->
+                        <!-- 为 TranslateTransform 命名以便动画直接定位 -->
                         <TextBlock x:Name="OldTextBlock"
                                    Text="{TemplateBinding Text}"
                                    Opacity="1"
-                                   HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
+                                   HorizontalAlignment="Left"
                                    VerticalAlignment="{TemplateBinding VerticalAlignment}"
                                    TextWrapping="{TemplateBinding TextWrapping}"
                                    RenderTransformOrigin="0.5,0.5">
                             <TextBlock.RenderTransform>
-                                <TranslateTransform Y="0"/>
+                                <TranslateTransform x:Name="OldTextTransform" Y="0" X="0"/>
                             </TextBlock.RenderTransform>
                         </TextBlock>
 
                         <TextBlock x:Name="NewTextBlock"
                                    Text="{TemplateBinding Text}"
                                    Opacity="0"
-                                   HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
+                                   HorizontalAlignment="Left"
                                    VerticalAlignment="{TemplateBinding VerticalAlignment}"
                                    TextWrapping="{TemplateBinding TextWrapping}"
                                    RenderTransformOrigin="0.5,0.5">
                             <TextBlock.RenderTransform>
-                                <TranslateTransform Y="20"/>
+                                <TranslateTransform x:Name="NewTextTransform" Y="20" X="0"/>
                             </TextBlock.RenderTransform>
                         </TextBlock>
                     </Grid>
