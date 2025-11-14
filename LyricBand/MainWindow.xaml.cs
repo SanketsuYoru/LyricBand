@@ -1,3 +1,4 @@
+using LyricBand.Services;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -8,13 +9,16 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
+using Windows.Devices.Bluetooth;
 using Windows.Foundation;
 using Windows.Foundation.Collections;
+using Windows.UI.WindowManagement;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Gdi;
@@ -31,7 +35,7 @@ namespace LyricBand
     {
         private readonly uint WM_TASKBAR_RESTART;
         private readonly HWND _hwnd;
-        private readonly AppWindow _appWindow;
+        private readonly Microsoft.UI.Windowing.AppWindow _appWindow;
         private int _currentLyricIndex = 0;
         private readonly List<string> _lyrics = new()
         {
@@ -41,11 +45,17 @@ namespace LyricBand
             "In this crazy, mixed-up world"
         };
         private DispatcherTimer _lyricTimer;
+        private BluetoothService _bluetoothService;
+        private bool firstLoad = true;
+
+        public ObservableCollection<BluetoothServiceInfo> DiscoveredServices { get; private set; }
+
         public MainWindow()
         {
             
             InitializeComponent();
             _appWindow = this.AppWindow;
+            
 
             // Define the TaskbarCreated message for handling taskbar recreation
             WM_TASKBAR_RESTART = PInvoke.RegisterWindowMessage("TaskbarCreated");
@@ -56,11 +66,110 @@ namespace LyricBand
             // Move the window to the taskbar
             ExtendsContentIntoTitleBar = true;
             _appWindow.TitleBar?.PreferredHeightOption = TitleBarHeightOption.Collapsed;
-            // Initialize and start the lyric timer
-            MoveToTaskbar();
-            InitializeLyricTimer();
+
+
+            // *** 修改 1: 将异步初始化和窗口移动操作推迟到窗口加载后 ***
+            // 订阅窗口事件以在正确的时机执行操作
+            this.Activated += MainWindow_Activated;
+            this.Closed += MainWindow_Closed;
+
+
+        
         }
 
+        private async void MainWindow_Closed(object sender, WindowEventArgs args)
+        {
+            if (_bluetoothService != null)
+            {
+                await CleanupAsync();
+            }
+        }
+
+        private async void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
+        {
+            if (args.WindowActivationState == WindowActivationState.CodeActivated&& firstLoad) {
+                firstLoad = false;
+                // Initialize and start the lyric timer
+                MoveToTaskbar();
+                InitializeLyricTimer();
+                await InitializeBluetoothServiceAsync();
+            }
+       
+        }
+
+        private async Task InitializeBluetoothServiceAsync()
+        {
+            // 初始化服务和UI集合
+            _bluetoothService = new BluetoothService();
+            // 订阅服务发现完成事件
+            _bluetoothService.ServiceFound += OnServiceFound;
+
+            // 订阅媒体通知事件
+            _bluetoothService.MediaNotificationReceived += OnMediaNotificationReceived;
+            _bluetoothService.MediaNotificationRemoved += OnMediaNotificationRemoved;
+            _bluetoothService.ErrorOccurred += OnBluetoothError;
+            await _bluetoothService.GetConnectedDeviceServicesAsync();
+            await InitializeAncsAsync();
+            DiscoveredServices = new ObservableCollection<BluetoothServiceInfo>();
+
+        }
+
+
+        private void OnServiceFound(object? sender, ServiceFoundEventArgs e)
+        {
+            Debug.WriteLine($"Service found: {e.ServiceInfo.DeviceName} - {e.ServiceInfo.ServiceName} ({e.ServiceInfo.ServiceUuid})");
+            
+            //// 每找到一个服务就立即添加到UI
+            //this.DispatcherQueue.TryEnqueue(() =>
+            //{
+            //    DiscoveredServices.Add(e.ServiceInfo);
+            //});
+        }
+        // 初始化 ANCS 监听
+        public async Task InitializeAncsAsync()
+        {
+            bool success = await _bluetoothService.InitializeAncsForMediaNotificationsAsync();
+            if (success)
+            {
+                // ANCS 初始化成功，开始接收媒体通知
+                Debug.WriteLine("ANCS 初始化成功，开始监听媒体通知...");
+            }
+        }
+
+        // 处理媒体通知
+        private void OnMediaNotificationReceived(object sender, MediaNotificationEventArgs e)
+        {
+            var mediaInfo = e.MediaInfo;
+
+            // 更新 UI 或处理媒体信息
+            Debug.WriteLine($"收到媒体通知:");
+            Debug.WriteLine($"  应用: {mediaInfo.AppIdentifier}");
+            Debug.WriteLine($"  标题: {mediaInfo.Title}");
+            Debug.WriteLine($"  副标题: {mediaInfo.Subtitle}");
+            Debug.WriteLine($"  消息: {mediaInfo.Message}");
+            Debug.WriteLine($"  时间: {mediaInfo.Timestamp}");
+
+            // 这里可以更新你的歌词显示或其他媒体相关功能
+        }
+
+        // 处理媒体通知移除
+        private void OnMediaNotificationRemoved(object sender, MediaNotificationRemovedEventArgs e)
+        {
+            Debug.WriteLine($"媒体通知已移除: {e.NotificationUid}");
+            // 清理相关资源或更新 UI
+        }
+
+        // 处理错误
+        private void OnBluetoothError(object sender, BluetoothServiceErrorEventArgs e)
+        {
+            Debug.WriteLine($"蓝牙服务错误: {e.ErrorMessage}");
+        }
+
+        // 清理资源
+        public async Task CleanupAsync()
+        {
+            await _bluetoothService.CleanupAsync();
+        }
         private void InitializeLyricTimer()
         {
             _lyricTimer = new DispatcherTimer();
