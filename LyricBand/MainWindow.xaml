@@ -18,17 +18,17 @@
                 Height="42"
                 Width="370"
                 Margin="0,0,0,0"
-                HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
-                Background="Transparent"
                 BorderBrush="Transparent"
                 BorderThickness="0">
         <local:AnimatedTextBlock x:Name="LyricTextBlock"
-                                 TextWrapping="Wrap"
-                                 EnableScrolling ="True"
-                                 ScrollDuration="10"
-                                 Text="No Connected Media Service"
-                                 HorizontalAlignment="Left"
-                                 VerticalAlignment="Center"/>
+                    Width="370"
+                    Height="42"
+                    TextWrapping="NoWrap"
+                    EnableScrolling ="True"   
+                    ScrollDuration="0:0:03"
+                                 HorizontalAlignment="Center"
+                    Text="No Connected Media Service"
+                    VerticalAlignment="Center"/>
     </Grid>
 </Window>

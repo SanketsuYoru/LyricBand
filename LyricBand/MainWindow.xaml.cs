@@ -77,7 +77,6 @@ namespace LyricBand
             if (args.WindowActivationState == WindowActivationState.CodeActivated && firstLoad)
             {
                 firstLoad = false;
-                // Initialize and start the lyric timer
                 MoveToTaskbar();
                 await InitializeBluetoothServiceAsync();
             }
@@ -284,9 +283,9 @@ namespace LyricBand
             Debug.WriteLine($"reBarRect: ({reBarRect.X}, {reBarRect.Y}), {reBarRect.Size}");
 
             RECT newWindowRect = new();
-            newWindowRect.left = (int)(reBarRect.X - Root.Width - 40);
+            newWindowRect.left = (int)(reBarRect.left - Root.Width - 60);
             newWindowRect.top = (int)((taskbarRect.Height - Root.Height) / 2);
-            newWindowRect.right = (int)(reBarRect.X - 40);
+            newWindowRect.right = (int)(reBarRect.left - 60);
             newWindowRect.bottom = 0;
             Debug.WriteLine($"newWindowRect: ({newWindowRect.left}, {newWindowRect.top}), ({newWindowRect.right}, {newWindowRect.bottom})");
 

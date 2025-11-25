@@ -7,7 +7,13 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="local:AnimatedTextBlock">
-                    <Grid x:Name="RootGrid">
+                    <Grid x:Name="RootGrid" 
+                          Width="{TemplateBinding Width}"
+                          Height="{TemplateBinding Height}"
+                          HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
+                          VerticalAlignment="{TemplateBinding VerticalAlignment}">
+
+                        <!-- 其余内容保持不变 -->
                         <!-- 定义动画资源 -->
                         <Grid.Resources>
                             <!-- 旧文本向上淡出的动画 -->
@@ -58,12 +64,17 @@
                             </Storyboard>
                         </Grid.Resources>
 
-                        <!-- 为 TranslateTransform 命名以便动画直接定位 -->
+
+                        <!-- 然后添加背景 -->
+                        <Rectangle Fill="{TemplateBinding Background}" Opacity="0.3"/>
+                        <!-- 修改 TextBlock 的宽度和对齐方式 -->
                         <TextBlock x:Name="OldTextBlock"
                                    Text="{TemplateBinding Text}"
                                    Opacity="1"
-                                   HorizontalAlignment="Left"
+                                   TextTrimming="None"
+                               
                                    VerticalAlignment="{TemplateBinding VerticalAlignment}"
+                                    HorizontalAlignment="Left"
                                    TextWrapping="{TemplateBinding TextWrapping}"
                                    RenderTransformOrigin="0.5,0.5">
                             <TextBlock.RenderTransform>
@@ -74,6 +85,8 @@
                         <TextBlock x:Name="NewTextBlock"
                                    Text="{TemplateBinding Text}"
                                    Opacity="0"
+                                   TextTrimming="None"
+       
                                    HorizontalAlignment="Left"
                                    VerticalAlignment="{TemplateBinding VerticalAlignment}"
                                    TextWrapping="{TemplateBinding TextWrapping}"

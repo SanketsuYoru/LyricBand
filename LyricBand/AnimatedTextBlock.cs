@@ -1,8 +1,12 @@
-using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
+using System;
+using System.Globalization;
+using System.Threading.Tasks;
+using Windows.Foundation;
+using Windows.Graphics.Display;
 
 namespace LyricBand
 {
@@ -130,8 +134,8 @@ namespace LyricBand
                 _oldTextBlock == null || _newTextBlock == null)
                 return;
 
-            // 停止当前的滚动动画
-            _oldScrollStoryboard.Stop();
+            //// 停止当前的滚动动画
+            //_oldScrollStoryboard.Stop();
             _newScrollStoryboard.Stop();
 
             if (!EnableScrolling || ActualWidth == 0)
@@ -145,11 +149,11 @@ namespace LyricBand
                 var scrollDistance = textWidth - ActualWidth + 20;
 
                 // 更新两个滚动动画的参数
-                UpdateScrollStoryboard(_oldScrollStoryboard, scrollDistance);
+               // UpdateScrollStoryboard(_oldScrollStoryboard, scrollDistance);
                 UpdateScrollStoryboard(_newScrollStoryboard, scrollDistance);
 
                 // 启动动画
-                _oldScrollStoryboard.Begin();
+               // _oldScrollStoryboard.Begin();
                 _newScrollStoryboard.Begin();
             }
             else
@@ -172,23 +176,28 @@ namespace LyricBand
             }
         }
 
+        // 这个方法现在非常纯粹，只做一件事：测量文本宽度
+        // 它必须在 UI 线程上被调用
         private double GetTextWidth(string text)
         {
             if (string.IsNullOrEmpty(text) || _oldTextBlock == null)
                 return 0;
 
-            // 使用 TextBlock 的测量方法来获取文本宽度
             var textBlock = new TextBlock
             {
-                Text = text,
+                Text = text+"MMM",
                 FontSize = _oldTextBlock.FontSize,
                 FontFamily = _oldTextBlock.FontFamily,
                 FontWeight = _oldTextBlock.FontWeight,
-                FontStyle = _oldTextBlock.FontStyle
+                FontStyle = _oldTextBlock.FontStyle,
+                TextTrimming = _oldTextBlock.TextTrimming,
+                TextAlignment = _oldTextBlock.TextAlignment,
+                TextWrapping = TextWrapping.NoWrap // 确保不换行
             };
 
+            // Measure 方法会自动处理 DPI 缩放
             textBlock.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-            return textBlock.DesiredSize.Width;
+            return textBlock.DesiredSize.Width*1.25;
         }
 
         private void ResetTextPosition()
